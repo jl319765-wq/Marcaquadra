@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Marca Quadra</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎾</text></svg>">
+<meta name="claude:search" content="App de agendamento das quadras de povoados. Escolha o povoado, o mês, o dia e um horário livre para reservar, veja o porteiro da quadra e os feriados estaduais de Alagoas, e cancele suas reservas. Também conhecido como reserva de quadra.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap">
+
+<style>
+:root{
+box-sizing:border-box;
+padding-top:env(safe-area-inset-top,0px);
+padding-bottom:env(safe-area-inset-bottom,0px);
+--bg:#eef3f6;
+--card:#fff;
+--ink:#102a43;
+--mute:#5b7083;
+--court:#1f6f8b;
+--on:#fff;
+--ball:#d7f24a;
+--line:#c9d6df;
+color-scheme:light
+}
+
+@media(prefers-color-scheme:dark){
+:root:not([data-theme="light"]){
+--bg:#0d1b26;
+--card:#162a39;
+--ink:#e8f1f6;
+--mute:#93a9b9;
+--court:#3796b3;
+--on:#06131b;
+--line:#2b4254;
+color-scheme:dark
+}
+}
+
+:root[data-theme="dark"]{
+--bg:#0d1b26;
+--card:#162a39;
+--ink:#e8f1f6;
+--mute:#93a9b9;
+--court:#3796b3;
+--on:#06131b;
+--line:#2b4254;
+color-scheme:dark
+}
+
+*{box-sizing:border-box}
+
+body{
+margin:0;
+background:var(--bg);
+color:var(--ink);
+font:16px/1.45 Barlow,system-ui,sans-serif
+}
+
+main{
+max-width:760px;
+margin:auto;
+padding:20px 16px 40px
+}
+
+h1,h2{
+font-family:'Barlow Condensed',Barlow,sans-serif;
+margin:0
+}
+
+h1{
+font-size:2.6rem;
+line-height:1
+}
+
+h2{
+font-size:1.5rem;
+margin:24px 0 8px
+}
+
+p{
+margin:4px 0;
+color:var(--mute)
+}
+
+.row{
+display:flex;
+gap:8px;
+overflow-x:auto;
+padding:4px 2px;
+margin-top:10px
+}
+
+button,input{
+font:inherit;
+color:var(--ink);
+background:var(--card);
+border:1px solid var(--line);
+border-radius:8px;
+padding:10px 14px
+}
+
+button{
+cursor:pointer;
+white-space:nowrap
+}
+
+button[aria-pressed="true"]{
+background:var(--court);
+border-color:var(--court);
+color:var(--on);
+font-weight:600
+}
+
+:focus-visible{
+outline:3px solid var(--court);
+outline-offset:2px
+}
+
+.cal{
+display:grid;
+grid-template-columns:repeat(7,1fr);
+gap:4px;
+margin-top:8px;
+text-align:center
+}
+
+.cal button{padding:8px 0}
+
+.cal button:disabled{
+opacity:.4;
+text-decoration:line-through;
+cursor:default
+}
+
+.quadra{
+background:var(--card);
+border-left:6px solid var(--court);
+padding:12px;
+margin-top:12px;
+border-radius:4px
+}
+
+.slots{
+display:grid;
+grid-template-columns:repeat(auto-fill,minmax(84px,1fr));
+gap:8px;
+margin-top:10px
+}
+
+.slots button:disabled{
+opacity:.4;
+text-decoration:line-through;
+cursor:default
+}
+
+dialog{
+background:var(--card);
+color:var(--ink);
+border:0;
+border-radius:12px;
+width:min(92vw,360px)
+}
+
+dialog::backdrop{background:#0008}
+
+dialog input{
+width:100%;
+margin:12px 0
+}
+
+.ok{
+background:var(--ball);
+color:#102a43;
+font-weight:600;
+border-color:var(--ball)
+}
+
+.res{
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:10px;
+padding:10px 0;
+border-bottom:1px solid var(--line)
+}
+</style>
+</head>
+
+<body>
+<main>
+
+<h1>Marca Quadra</h1>
+
+<p>Escolha o dia e toque em um horário livre.</p>
+
+<p><strong>Fechamento total às 22:00.</strong> O último horário vai das 21:00 às 22:00.</p>
+
+<div class="row" id="esportes"></div>
+
+<div class="row" style="align-items:center;justify-content:space-between">
+<button id="ant" aria-label="Mês anterior">‹</button>
+<strong id="mes" aria-live="polite"></strong>
+<button id="prox" aria-label="Próximo mês">›</button>
+</div>
+
+<div class="cal" id="dias"></div>
+
+<p>Dias riscados já passaram. Dias com * são feriados (fechado).</p>
+
+<p id="aviso" role="status"></p>
+
+<div id="quadras"></div>
+
+<h2>Feriados estaduais de Alagoas</h2>
+
+<p>As quadras não funcionam em feriados estaduais nem nacionais.</p>
+
+<p>24/06: São João</p>
+<p>29/06: São Pedro</p>
+<p>16/09: Emancipação Política de Alagoas</p>
+<p>30/11: Dia Estadual do Evangélico</p>
+
+<h2>Minhas reservas</h2>
+
+<div id="reservas"></div>
+
+</main>
+
+<dialog id="dlg">
+
+<h2 style="margin:0">Confirmar reserva</h2>
+
+<p id="resumo"></p>
+
+<input id="nome" placeholder="Seu nome" aria-label="Seu nome" maxlength="40">
+
+<p id="erro" role="alert"></p>
+
+<button class="ok" id="confirmar">Reservar</button>
+
+<button id="voltar">Voltar</button>
+
+</dialog>
+
+<script>
+
+const QUADRAS=[
+ // Troque pelos nomes reais: n = quadra, e = povoado, v = porteiro
+ {n:'Quadra do Povoado Boa Vista',e:'Boa Vista',v:'Porteiro 1'},
+ {n:'Quadra do Povoado São José',e:'São José',v:'Porteiro 2'},
+ {n:'Quadra do Povoado Lagoa Nova',e:'Lagoa Nova',v:'Porteiro 3'}
+];
+
+const $=id=>document.getElementById(id);
+
+// Hora do fechamento total: mude aqui
+const FECHAMENTO=22;
+
+const iso=d=>''+(d.getFullYear())+'-'+(String(d.getMonth()+1).padStart(2,'0'))+'-'+(String(d.getDate()).padStart(2,'0'));
+
+let esporte='Todos',dia=iso(new Date()),escolha,reservas=[];
+
+try{
+ reservas=JSON.parse(localStorage.getItem('reservas'))||[]
+}catch{}
+
+const salvar=()=>{
+ try{
+  localStorage.setItem('reservas',JSON.stringify(reservas))
+ }catch{}
+};
+
+const br=s=>s.split('-').reverse().slice(0,2).join('/');
+
+function botao(txt,ativo,fn){
+ const b=document.createElement('button');
+ b.textContent=txt;
+ if(ativo!==null)b.setAttribute('aria-pressed',ativo);
+ b.onclick=fn;
+ return b
+}
+
+// Horários ocupados de exemplo (fixos para cada quadra e dia)
+const ocupado=(q,d,h)=>(q.n.length*7+Number(d.slice(-2))*3+h*5)%11<3;
+
+const FERIADOS={
+ '06-24':'São João',
+ '06-29':'São Pedro',
+ '09-16':'Emancipação Política de Alagoas',
+ '11-30':'Dia Estadual do Evangélico',
+
+ // Nacionais (a Sexta-feira Santa muda a cada ano)
+ '01-01':'Confraternização Universal',
+ '04-21':'Tiradentes',
+ '05-01':'Dia do Trabalho',
+ '09-07':'Independência',
+ '10-12':'Nossa Senhora Aparecida',
+ '11-02':'Finados',
+ '11-15':'Proclamação da República',
+ '11-20':'Consciência Negra',
+ '12-25':'Natal',
+ '2027-03-26':'Sexta-feira Santa',
+ '2028-04-14':'Sexta-feira Santa'
+};
+
+const feriado=d=>FERIADOS[d.slice(5)]||FERIADOS[d];
+
+let mes=0;
+
+$('ant').onclick=()=>{
+ mes--;
+ desenhar()
+};
+
+$('prox').onclick=()=>{
+ mes++;
+ desenhar()
+};
+
+function calendario(){
+
+ const h=new Date(),p=new Date(h.getFullYear(),h.getMonth()+mes,1);
+
+ $('mes').textContent=p.toLocaleDateString('pt-BR',{
+  month:'long',
+  year:'numeric'
+ });
+
+ $('ant').disabled=mes===0;
+ $('prox').disabled=mes===12;
+
+ const itens=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].map(s=>
+  Object.assign(document.createElement('span'),{textContent:s})
+ );
+
+ for(let i=0;i<p.getDay();i++)
+  itens.push(document.createElement('span'));
+
+ const total=new Date(p.getFullYear(),p.getMonth()+1,0).getDate();
+
+ for(let n=1;n<=total;n++){
+
+  const d=iso(new Date(p.getFullYear(),p.getMonth(),n));
+
+  const b=botao(n+(feriado(d)?'*':''),d===dia,()=>{
+   dia=d;
+   desenhar()
+  });
+
+  b.disabled=d<iso(h);
+  itens.push(b);
+ }
+
+ $('dias').replaceChildren(...itens);
+}
+
+function desenhar(){
+
+ calendario();
+
+ const f=feriado(dia);
+
+ $('aviso').textContent=f?
+  'Feriado: '+(f)+'. As quadras não funcionam neste dia.':
+  '';
+
+ $('esportes').replaceChildren(
+  ...['Todos',...QUADRAS.map(q=>q.e)].map(e=>
+   botao(e,e===esporte,()=>{
+    esporte=e;
+    desenhar()
+   })
+  )
+ );
+
+ $('quadras').replaceChildren(
+  ...QUADRAS.filter(q=>esporte==='Todos'||q.e===esporte).map(q=>{
+
+   const el=document.createElement('section');
+   el.className='quadra';
+
+   const slots=document.createElement('div');
+   slots.className='slots';
+
+   let livres=0;
+
+   for(let h=8;h<FECHAMENTO;h++){
+
+    const passou=dia===iso(new Date())&&h<=new Date().getHours();
+
+    const off=!!f||passou||ocupado(q,dia,h)||reservas.some(r=>
+     r.q===q.n&&r.d===dia&&r.h===h
+    );
+
+    const b=botao(h+':00',null,()=>abrir(q,h));
+
+    b.disabled=off;
+
+    if(!off)livres++;
+
+    slots.append(b);
+   }
+
+   el.innerHTML='<strong>'+(q.n)+'</strong><p>'+(q.v)+'</p><p>Horários livres: '+(livres)+'</p>';
+
+   el.append(slots);
+
+   return el;
+  })
+ );
+
+ const futuras=reservas.filter(r=>r.d>=iso(new Date())).sort((a,b)=>
+  a.d.localeCompare(b.d)||a.h-b.h
+ );
+
+ $('reservas').replaceChildren(
+  ...futuras.map(r=>{
+
+   const el=document.createElement('div');
+   el.className='res';
+
+   const t=document.createElement('span');
+
+   t.textContent=''+(br(r.d))+' às '+(r.h)+':00, '+(r.q)+' ('+(r.nome)+')';
+
+   el.append(t,botao('Cancelar',null,()=>{
+    reservas=reservas.filter(x=>x!==r);
+    salvar();
+    desenhar()
+   }));
+
+   return el;
+  })
+ );
+
+ if(!futuras.length)
+  $('reservas').innerHTML='<p>Nenhuma reserva ainda. Toque em um horário acima.</p>';
+}
+
+function abrir(q,h){
+
+ escolha={q:q.n,d:dia,h};
+
+ $('resumo').textContent=''+(q.n)+', '+(br(dia))+' às '+(h)+':00. '+(q.v);
+
+ $('erro').textContent='';
+
+ $('dlg').showModal()
+}
+
+$('voltar').onclick=()=>$('dlg').close();
+
+$('confirmar').onclick=()=>{
+
+ const nome=$('nome').value.trim();
+
+ if(!nome){
+  $('erro').textContent='Digite seu nome para reservar.';
+  return
+ }
+
+ reservas.push({...escolha,nome});
+
+ salvar();
+
+ $('dlg').close();
+
+ desenhar();
+};
+
+desenhar();
+
+</script>
+</body>
+</html>
